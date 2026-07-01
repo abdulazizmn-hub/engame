@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EnGame - Belajar Bahasa Inggris</title>
+    
+    <!-- Tailwind CSS (asset offline, sudah di-build secara lokal ke tailwind.local.css) -->
+    <link href="assets/tailwind.local.css" rel="stylesheet">
+
+    <!-- Font menggunakan system font (offline, tanpa Google Fonts) -->
+    <script src="assets/tone.local.js"></script>
+
+    <style>
+        body { overscroll-behavior-y: none; transition: background-color 0.3s, color 0.3s; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .tab-btn.active { background-color: #ef4444; color: white; border-color: #ef4444; }
+        .keyboard-key { transition: transform 0.1s, background-color 0.2s; }
+        .keyboard-key:active { transform: scale(0.95); }
+        .keyboard-key.disabled { opacity: 0.5; cursor: not-allowed; }
+        .keyboard-key.correct { background-color: #10b981 !important; border-color: #059669 !important; color: white !important; }
+        .keyboard-key.wrong { background-color: #ef4444 !important; border-color: #dc2626 !important; color: white !important; }
+        
+        /* Toggle Switch CSS */
+        .toggle-checkbox:checked { right: 0; border-color: #10b981; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #10b981; }
+        .toggle-checkbox { right: 24px; transition: all 0.3s; }
+
+             /* Offline Pattern Background for Welcome Banner */
+      .bg-pattern {
+    background-color: #0f172a;
+    background-image: url("assets/bg-welcome.jpg");
+    background-size: cover;
+    background-position: center;
+}
+        /* Lapisan washout/buram agar gambar background tidak terlalu jelas/tajam */
+        .bg-pattern::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(1px);
+            -webkit-backdrop-filter: blur(1px);
+            z-index: 0;
+        }
+        .bg-pattern > * { position: relative; z-index: 1; }
+
+        #shoot-canvas { touch-action: none; cursor: crosshair; }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200 font-sans h-dvh w-full flex flex-col overflow-hidden selection:bg-brand-500 selection:text-white">
+
+    <header class="flex-none bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 z-50">
+        <!-- Menggunakan max-w-3xl agar selaras dengan lebar game box -->
+        <div class="max-w-3xl mx-auto px-2 sm:px-4 py-2 sm:py-3 flex justify-between items-center w-full gap-2">
+            <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                <div class="w-8 h-8 sm:w-10 sm:h-10 flex-none rounded-xl bg-gradient-to-br from-brand-500 to-orange-500 flex items-center justify-center shadow-lg shadow-brand-500/30">
+                    <svg width="18" height="18" class="sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/>
+                        <path d="M6 12v5c0 2 2 3 6 3s6-1 6-3v-5"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-none truncate">EN<span class="text-brand-500">GAME</span></h1>
+                    <p class="hidden sm:block text-[0.65rem] text-slate-500 dark:text-slate-400 uppercase tracking-widest mt-0.5">Play & Learn</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-3 flex-none">
+                <!-- Author Button -->
+                <button onclick="ui.toggleModal('author-modal')" class="w-8 h-8 sm:w-9 sm:h-9 flex-none flex items-center justify-center rounded-full bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors" title="Tentang Pembuat">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </button>
+
+                <!-- Music Toggle -->
+                <button onclick="audioManager.toggle()" class="w-8 h-8 sm:w-9 sm:h-9 flex-none flex items-center justify-center rounded-full bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors" title="BGM On/Off">
+                    <svg id="music-icon-off" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><line x1="23" x2="17" y1="9" y2="15"/><line x1="17" x2="23" y1="9" y2="15"/></svg>
+                    <svg id="music-icon-on" class="hidden text-brand-500" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                </button>
+
+                <!-- Theme Slider -->
+                <div class="relative inline-block w-10 sm:w-12 align-middle select-none transition duration-200 ease-in flex items-center h-5 sm:h-6 flex-none">
+                    <input type="checkbox" name="toggle" id="theme-toggle" class="toggle-checkbox absolute block w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white border-4 appearance-none cursor-pointer z-10 m-0" onclick="theme.toggle()"/>
+                    <label for="theme-toggle" class="toggle-label block overflow-hidden h-5 sm:h-6 rounded-full bg-slate-300 dark:bg-slate-600 cursor-pointer w-10 sm:w-12 transition-colors duration-300"></label>
+                </div>
+
+                <!-- Score Total -->
+                <div class="bg-slate-200 dark:bg-slate-800 rounded-lg px-2 sm:px-3 py-1 flex-none flex items-center gap-1 sm:gap-2">
+                    <svg width="14" height="14" class="sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    <span id="global-score" class="text-xs sm:text-sm font-bold text-yellow-600 dark:text-yellow-400">0</span>
+                </div>
+
+                <!-- Stats Button -->
+                <button onclick="ui.toggleModal('stats-modal')" class="w-8 h-8 sm:w-9 sm:h-9 flex-none flex items-center justify-center rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <nav class="flex-none bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm z-40 relative">
+        <!-- max-w-3xl agar lebarnya sama dengan header dan game box -->
+        <div class="max-w-3xl mx-auto px-1.5 sm:px-2 py-1.5 sm:py-2 w-full flex flex-wrap sm:flex-nowrap sm:overflow-x-auto no-scrollbar gap-1.5 sm:gap-2 justify-center sm:justify-start snap-x snap-mandatory" id="tab-container">
+            <button onclick="app.switchTab('hangman')" id="tab-btn-hangman" class="tab-btn active snap-start flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs sm:text-sm font-medium whitespace-nowrap transition-all">Hangman</button>
+            <button onclick="app.switchTab('scramble')" id="tab-btn-scramble" class="tab-btn snap-start flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs sm:text-sm font-medium whitespace-nowrap transition-all">Susun Kata</button>
+            <button onclick="app.switchTab('quiz')" id="tab-btn-quiz" class="tab-btn snap-start flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs sm:text-sm font-medium whitespace-nowrap transition-all">Kuis Vocab</button>
+            <button onclick="app.switchTab('grammar')" id="tab-btn-grammar" class="tab-btn snap-start flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs sm:text-sm font-medium whitespace-nowrap transition-all">Grammar</button>
+            <button onclick="app.switchTab('shoot')" id="tab-btn-shoot" class="tab-btn snap-start flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs sm:text-sm font-medium whitespace-nowrap transition-all">Word Shooter</button>
+        </div>
+    </nav>
+
+    <main class="flex-1 w-full overflow-hidden flex flex-col p-2 sm:p-4">
+        <!-- max-w-3xl agar sejajar -->
+        <div class="max-w-3xl mx-auto w-full h-full flex flex-col">
+            <!-- Box Permainan, min-h-[65vh] agar proporsional -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl flex-1 flex flex-col relative min-h-[65vh] overflow-hidden">
+                
+                <!-- Game Header Bar -->
+                <div class="bg-slate-50 dark:bg-slate-800/80 px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center z-20">
+                    <h2 id="current-game-title" class="text-base sm:text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                        <span class="w-1.5 h-5 rounded bg-brand-500 block"></span> Game Mode
+                    </h2>
+                    <div class="flex items-center gap-3">
+                        <div class="text-right">
+                            <p class="text-[0.65rem] text-slate-500 uppercase font-bold">Skor Sesi</p>
+                            <p id="session-score" class="text-lg font-bold text-emerald-500 leading-none">0</p>
+                        </div>
+                        <button onclick="ui.showConfirm('Apakah Anda yakin ingin mengulang sesi ini?', () => app.restartCurrentGame())" class="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 hover:bg-brand-500 hover:text-white transition-colors flex items-center justify-center">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Welcome Banner (Overlay, menutupi seluruh isi box permainan) -->
+                <div id="game-overlay" class="absolute inset-0 z-30 bg-pattern flex flex-col items-center justify-center p-6 text-center shadow-[inset_0_0_100px_rgba(0,0,0,0.8)]">
+                    <div class="bg-slate-900/80 backdrop-blur-sm border border-slate-700 p-8 rounded-2xl max-w-md w-full animate-float">
+                        <h3 id="overlay-title" class="text-3xl font-extrabold text-white mb-2">Siap Bermain?</h3>
+                        <p id="overlay-desc" class="text-slate-300 text-sm mb-6">Pilih game di menu navigasi atas dan raih skor tertinggimu untuk meningkatkan kemampuan bahasa Inggris!</p>
+                        <div class="flex gap-3 justify-center">
+                            <button onclick="app.initStart()" class="px-4 py-3 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl shadow-lg transition-transform active:scale-95 text-lg">Mulai</button>
+                            <button onclick="ui.toggleModal('guide-modal')" class="px-4 py-3 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl shadow-lg transition-transform active:scale-95 text-lg flex items-center justify-center" title="Panduan Bermain">
+                               Panduan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Container Utama Area Main Game -->
+                <div class="flex-1 relative p-4 flex flex-col w-full h-full overflow-y-auto overflow-x-hidden no-scrollbar">
+                    
+                    <!-- GAME 1: HANGMAN -->
+                    <div id="view-hangman" class="w-full hidden flex flex-col gap-6 items-center justify-center h-full max-w-lg mx-auto">
+                        <div class="text-center w-full">
+                            <p class="text-sm font-bold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">Petunjuk</p>
+                            <h4 id="hangman-clue" class="text-xl sm:text-2xl font-bold text-slate-800 dark:text-white">Mengisi waktu luang...</h4>
+                        </div>
+                        
+                        <!-- Visualisasi Sisa Nyawa (Hati) daripada tiang gantungan -->
+                        <div class="flex gap-1" id="hangman-lives-container">
+                            <!-- Hati di-generate via JS -->
+                        </div>
+
+                        <div id="hangman-word-container" class="flex flex-wrap justify-center gap-2 w-full my-4">
+                            <!-- Kotak huruf -->
+                        </div>
+                        <div id="hangman-keyboard" class="grid grid-cols-7 sm:grid-cols-9 gap-1.5 w-full mt-auto">
+                            <!-- Keyboard -->
+                        </div>
+                    </div>
+
+                    <!-- GAME 2: SCRAMBLE -->
+                    <div id="view-scramble" class="w-full hidden flex flex-col gap-6 items-center justify-center h-full max-w-lg mx-auto">
+                        <div class="text-center w-full">
+                            <p class="text-sm font-bold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">Terjemahan</p>
+                            <h4 id="scramble-clue" class="text-2xl font-bold text-slate-800 dark:text-white text-center">...</h4>
+                        </div>
+                        <div id="scramble-word-container" class="flex flex-wrap justify-center gap-2 my-4">
+                            <!-- Huruf acak -->
+                        </div>
+                        <div class="w-full relative">
+                            <input type="text" id="scramble-input" placeholder="Ketik kata yang benar..." class="w-full px-4 py-4 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-center text-xl font-bold uppercase tracking-widest focus:border-brand-500 outline-none transition-colors text-slate-800 dark:text-white">
+                        </div>
+                        <button onclick="games.scramble.checkAnswer()" class="w-full py-4 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl shadow-lg transition-transform active:scale-95 text-lg">Konfirmasi Jawaban</button>
+                    </div>
+
+                    <!-- GAME 3: QUIZ -->
+                    <div id="view-quiz" class="w-full hidden flex flex-col gap-6 items-center justify-center h-full max-w-lg mx-auto">
+                        <div class="w-full text-center bg-slate-100 dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
+                            <span class="text-xs font-bold text-brand-500 uppercase tracking-widest mb-2 block">Pilih Jawaban Tepat</span>
+                            <h4 id="quiz-question" class="text-lg sm:text-xl font-bold text-slate-800 dark:text-white leading-relaxed">...</h4>
+                        </div>
+                        <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+                            <!-- Opsi kuis -->
+                        </div>
+                    </div>
+
+                    <!-- GAME 4: GRAMMAR -->
+                    <div id="view-grammar" class="w-full hidden flex flex-col gap-6 items-center justify-center h-full max-w-lg mx-auto">
+                        <div class="w-full bg-slate-100 dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 text-center">
+                            <span class="text-xs font-bold text-blue-500 uppercase tracking-widest mb-2 block">Lengkapi Kalimat</span>
+                            <h4 id="grammar-sentence" class="text-lg sm:text-xl font-medium text-slate-800 dark:text-white leading-relaxed">...</h4>
+                        </div>
+                        <div id="grammar-options" class="flex flex-col gap-3 w-full">
+                            <!-- Opsi grammar -->
+                        </div>
+                    </div>
+
+                    <!-- GAME 5: SHOOT -->
+                    <div id="view-shoot" class="w-full hidden flex flex-col gap-4 h-full relative">
+                        <div class="bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-xl flex items-center justify-between border border-slate-200 dark:border-slate-700">
+                            <span class="text-sm font-bold text-slate-500">Target Kategori:</span>
+                            <span id="shoot-category-badge" class="px-4 py-1 rounded-full bg-brand-500 text-white font-bold text-sm tracking-wider shadow-sm animate-pulse-fast">NOUN</span>
+                        </div>
+                        <div id="canvas-container" class="w-full flex-1 rounded-xl overflow-hidden bg-slate-900 border border-slate-300 dark:border-slate-700 relative shadow-inner">
+                            <canvas id="shoot-canvas" class="block w-full h-full"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL CUSTOM CONFIRM / ALERTS -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm text-center transform scale-95 transition-transform duration-200" id="confirm-box">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2" id="confirm-msg">Konfirmasi</h3>
+            <div class="flex gap-3 mt-6">
+                <button onclick="ui.closeConfirm(false)" class="flex-1 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors">Batal</button>
+                <button onclick="ui.closeConfirm(true)" class="flex-1 py-2.5 rounded-xl bg-brand-500 text-white font-semibold hover:bg-brand-600 transition-colors">Yakin</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL INPUT NAMA -->
+    <div id="name-modal" class="hidden fixed inset-0 z-[110] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 w-full max-w-sm transform scale-95 transition-transform duration-200">
+            <div class="w-16 h-16 bg-brand-100 dark:bg-slate-800 text-brand-500 rounded-full flex items-center justify-center mb-4 mx-auto shadow-inner">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900 dark:text-white text-center mb-2">Siapa Namamu?</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 text-center mb-6">Masukkan nama jagoanmu sebelum memulai tantangan!</p>
+            <input type="text" id="player-name-input" class="w-full px-4 py-3 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:border-brand-500 outline-none transition-colors mb-4 text-center font-bold text-lg" placeholder="Nama kamu..." maxlength="15" onkeydown="if(event.key==='Enter') app.confirmName()">
+            <button onclick="app.confirmName()" class="w-full py-3 rounded-xl bg-brand-500 text-white font-bold hover:bg-brand-600 transition-colors shadow-lg shadow-brand-500/30 text-lg">Mulai Bermain</button>
+        </div>
+    </div>
+
+    <!-- MODAL STATS -->
+    <div id="stats-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target.id==='stats-modal') ui.toggleModal('stats-modal', false)">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-800/50">
+                <h3 class="font-bold text-slate-800 dark:text-white">Statistik Belajar</h3>
+                <button onclick="ui.toggleModal('stats-modal', false)" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <div class="p-6 flex flex-col gap-4">
+                <div class="flex justify-between items-center p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+                    <span class="text-slate-600 dark:text-slate-300">Nama Pemain</span>
+                    <span id="stat-player-name" class="font-bold text-blue-500">-</span>
+                </div>
+                <div class="flex justify-between items-center p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+                    <span class="text-slate-600 dark:text-slate-300">Total Skor</span>
+                    <span id="stat-total" class="font-bold text-xl text-brand-500">0</span>
+                </div>
+                <div class="flex justify-between items-center p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+                    <span class="text-slate-600 dark:text-slate-300">Jawaban Benar</span>
+                    <span id="stat-correct" class="font-bold text-emerald-500">0</span>
+                </div>
+                <div class="flex justify-between items-center p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+                    <span class="text-slate-600 dark:text-slate-300">Kesalahan</span>
+                    <span id="stat-wrong" class="font-bold text-rose-500">0</span>
+                </div>
+                <button onclick="ui.showConfirm('Reset semua progres belajar Anda?', () => state.resetGlobal())" class="mt-4 w-full py-3 rounded-xl border border-rose-500 text-rose-500 font-bold hover:bg-rose-500 hover:text-white transition-colors">Reset Data</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Author Modal -->
+    <div id="author-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target.id==='author-modal') ui.toggleModal('author-modal', false)">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-800/50">
+                <h3 class="font-bold text-slate-800 dark:text-white">About me</h3>
+                <button onclick="ui.toggleModal('author-modal', false)" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <div class="p-6 flex flex-col items-center gap-3 text-center">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-500 to-orange-500 flex items-center justify-center shadow-lg shadow-brand-500/30">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </div>
+                <h4 class="font-bold text-lg text-slate-800 dark:text-white">EnGame by Abdul Aziz, S.Pd.</h4>
+                <p class="text-sm text-slate-500 dark:text-slate-400">Aplikasi belajar Bahasa Inggris interaktif melalui permainan: Hangman, Susun Kata, Kuis Vocab, Grammar, dan Word Shooter. Sources: Claude Ai, Gemini Ai, Tefl.com for bg image, upbeat.io for bg music</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Guide Modal -->
+    <div id="guide-modal" class="hidden fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target.id==='guide-modal') ui.toggleModal('guide-modal', false)">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-md max-h-[85vh] overflow-hidden flex flex-col">
+            <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-800/50 flex-none">
+                <h3 class="font-bold text-slate-800 dark:text-white">Panduan Bermain</h3>
+                <button onclick="ui.toggleModal('guide-modal', false)" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <div class="p-6 flex flex-col gap-5 overflow-y-auto no-scrollbar">
+                <div class="flex gap-3">
+                    <span class="flex-none w-9 h-9 rounded-full bg-brand-500/10 text-brand-500 font-bold flex items-center justify-center text-sm">1</span>
+                    <div>
+                        <h5 class="font-bold text-slate-800 dark:text-white mb-1">Hangman</h5>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Tebak kata bahasa Inggris berdasarkan petunjuk artinya dengan menekan huruf pada keyboard. Setiap huruf salah akan mengurangi nyawa (hati). Tebak semua huruf sebelum nyawa habis.</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <span class="flex-none w-9 h-9 rounded-full bg-brand-500/10 text-brand-500 font-bold flex items-center justify-center text-sm">2</span>
+                    <div>
+                        <h5 class="font-bold text-slate-800 dark:text-white mb-1">Susun Kata</h5>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Susun ulang huruf-huruf acak yang ditampilkan menjadi kata bahasa Inggris yang sesuai dengan terjemahan, lalu ketik jawabannya di kolom dan tekan "Konfirmasi Jawaban".</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <span class="flex-none w-9 h-9 rounded-full bg-brand-500/10 text-brand-500 font-bold flex items-center justify-center text-sm">3</span>
+                    <div>
+                        <h5 class="font-bold text-slate-800 dark:text-white mb-1">Kuis Vocab</h5>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Pilih satu jawaban yang paling tepat dari beberapa pilihan untuk setiap pertanyaan kosakata yang muncul.</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <span class="flex-none w-9 h-9 rounded-full bg-brand-500/10 text-brand-500 font-bold flex items-center justify-center text-sm">4</span>
+                    <div>
+                        <h5 class="font-bold text-slate-800 dark:text-white mb-1">Grammar</h5>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Lengkapi kalimat rumpang dengan memilih kata atau bentuk kata yang sesuai aturan tata bahasa (grammar) yang benar.</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <span class="flex-none w-9 h-9 rounded-full bg-brand-500/10 text-brand-500 font-bold flex items-center justify-center text-sm">5</span>
+                    <div>
+                        <h5 class="font-bold text-slate-800 dark:text-white mb-1">Word Shooter</h5>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Perhatikan kategori target di bagian atas (Noun/Verb/Adjective). Tembak (klik/tap) gelembung kata yang sesuai kategori target tersebut sebelum melayang keluar layar. Salah menembak akan mengurangi skor.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. DATA KOSA KATA & SOAL (Masing-masing 25 Item) ---
+        const gameData = {
+            hangman: [
+                { word: "ATMOSPHERE", hint: "Atmosfer" },
+                { word: "MAGAZINE", hint: "Majalah" },
+                { word: "ADVENTURE", hint: "Petualangan" },
+                { word: "REFLECTION", hint: "Pantulan/Refleksi" },
+                { word: "WATERFALL", hint: "Air terjun" },
+                { word: "RESTAURANT", hint: "Tempat makan" },
+                { word: "MOUNTAIN", hint: "Gunung" },
+                { word: "REFRIGERATOR", hint: "Lemari es" },
+                { word: "JOURNEY", hint: "Perjalanan" },
+                { word: "DOLPHIN", hint: "Lumba-lumba" },
+                { word: "FAMILY", hint: "Keluarga" },
+                { word: "QUARTER", hint: "Seperempat" },
+                { word: "INSURANCE", hint: "Asuransi" },
+                { word: "UNIVERSITY", hint: "Universitas" },
+                { word: "BICYCLE", hint: "Sepeda" },
+                { word: "QUOTATION", hint: "Kutipan" },
+                { word: "KEYBOARD", hint: "Papan ketik" },
+                { word: "OCEAN", hint: "Lautan" },
+                { word: "ELEPHANT", hint: "Gajah" },
+                { word: "YOGURT", hint: "Yoghurt" },
+                { word: "XENOPHOBIA", hint: "Ketakutan pada orang asing" },
+                { word: "SANDWICH", hint: "Roti lapis" },
+                { word: "STUDENT", hint: "Siswa" },
+                { word: "HAMBURGER", hint: "Hamburger" },
+                { word: "BIRTHDAY", hint: "Hari ulang tahun" },
+                { word: "VITAMIN", hint: "Vitamin" },
+                { word: "KITCHEN", hint: "Dapur" },
+                { word: "WARDROBE", hint: "Lemari pakaian" },
+                { word: "LAUNDRY", hint: "Cucian" },
+                { word: "LADDER", hint: "Tangga" },
+                { word: "BACKPACK", hint: "Tas ransel" },
+                { word: "LIBRARY", hint: "Perpustakaan" },
+                { word: "HOLIDAY", hint: "Hari libur" },
+                { word: "BEAUTIFUL", hint: "Sangat indah/cantik" },
+                { word: "FOREST", hint: "Hutan" },
+                { word: "ZIGZAG", hint: "Garis berkelok" },
+                { word: "MUSEUM", hint: "Museum" },
+                { word: "TELEPHONE", hint: "Telepon" },
+                { word: "GALAXY", hint: "Galaksi" },
+                { word: "LIGHTNING", hint: "Petir" },
+                { word: "DANGEROUS", hint: "Berbahaya" },
+                { word: "WINDOW", hint: "Jendela" },
+                { word: "HISTORY", hint: "Sejarah" },
+                { word: "PYRAMID", hint: "Piramida" },
+                { word: "SCHEDULE", hint: "Jadwal" },
+                { word: "VEGETABLE", hint: "Sayuran" },
+                { word: "GARDEN", hint: "Kebun/Taman" },
+                { word: "OBSTACLE", hint: "Rintangan" },
+                { word: "DIAMOND", hint: "Berlian" },
+                { word: "AIRPLANE", hint: "Pesawat terbang" },
+                { word: "THUNDERSTORM", hint: "Badai petir" },
+                { word: "VILLAGE", hint: "Desa" },
+                { word: "ZOOKEEPER", hint: "Penjaga kebun binatang" },
+                { word: "VACATION", hint: "Liburan" },
+                { word: "CAMERA", hint: "Kamera" },
+                { word: "WHISTLE", hint: "Peluit" },
+                { word: "TELEVISION", hint: "Televisi" },
+                { word: "MORNING", hint: "Pagi hari" },
+                { word: "DOCTOR", hint: "Dokter" },
+                { word: "EDUCATION", hint: "Pendidikan" },
+                { word: "TEACHER", hint: "Guru" },
+                { word: "HIGHWAY", hint: "Jalan raya" },
+                { word: "CELEBRATE", hint: "Merayakan sesuatu" },
+                { word: "NEWSPAPER", hint: "Surat kabar" },
+                { word: "MEDICINE", hint: "Obat" },
+                { word: "UMBRELLA", hint: "Payung" },
+                { word: "JOURNALIST", hint: "Wartawan" },
+                { word: "WONDERFUL", hint: "Luar biasa" },
+                { word: "NUTRITION", hint: "Gizi/Nutrisi" },
+                { word: "PAINTER", hint: "Pelukis" },
+                { word: "KETTLE", hint: "Ketel" },
+                { word: "NECKLACE", hint: "Kalung" },
+                { word: "NATURE", hint: "Alam" },
+                { word: "CONTINENT", hint: "Benua" },
+                { word: "UNIVERSE", hint: "Alam semesta" },
+                { word: "PASSPORT", hint: "Paspor" },
+                { word: "RAINBOW", hint: "Pelangi" },
+                { word: "GRAMMAR", hint: "Tata bahasa" },
+                { word: "QUANTITY", hint: "Kuantitas/Jumlah" },
+                { word: "LANGUAGE", hint: "Bahasa" },
+                { word: "ZIPPER", hint: "Resleting" },
+                { word: "JUNGLE", hint: "Hutan rimba" },
+                { word: "PARLIAMENT", hint: "Parlemen" },
+                { word: "YARN", hint: "Benang wol" },
+                { word: "YELLOW", hint: "Warna kuning" },
+                { word: "ICEBERG", hint: "Gunung es" },
+                { word: "CHOCOLATE", hint: "Cokelat" },
+                { word: "JACKET", hint: "Jaket" },
+                { word: "RIVER", hint: "Sungai" },
+                { word: "ORPHANAGE", hint: "Panti asuhan" },
+                { word: "SUNRISE", hint: "Matahari terbit" },
+                { word: "FOUNTAIN", hint: "Air mancur" },
+                { word: "NOTEBOOK", hint: "Buku catatan" },
+                { word: "COMPUTER", hint: "Komputer" },
+                { word: "CALENDAR", hint: "Kalender" },
+                { word: "HOSPITAL", hint: "Tempat merawat orang sakit" },
+                { word: "VOLCANO", hint: "Gunung berapi" },
+                { word: "IMPORTANT", hint: "Penting" },
+                { word: "ORCHESTRA", hint: "Orkestra" },
+                { word: "TEMPLE", hint: "Kuil" }
+            ],
+            scramble: [
+                { word: "FACTORY", hint: "Pabrik" },
+                { word: "PICTURE", hint: "Gambar/Foto" },
+                { word: "YOUNGSTER", hint: "Anak muda" },
+                { word: "NEIGHBOR", hint: "Tetangga" },
+                { word: "TECHNOLOGY", hint: "Teknologi" },
+                { word: "MICROSCOPE", hint: "Mikroskop" },
+                { word: "DICTIONARY", hint: "Buku kamus" },
+                { word: "QUICKSAND", hint: "Pasir hisap" },
+                { word: "PASSENGER", hint: "Penumpang" },
+                { word: "DISCOVERY", hint: "Penemuan" },
+                { word: "ENGINEER", hint: "Insinyur" },
+                { word: "KNOWLEDGE", hint: "Pengetahuan" },
+                { word: "YESTERDAY", hint: "Kemarin" },
+                { word: "INSTRUMENT", hint: "Alat musik" },
+                { word: "EARTHQUAKE", hint: "Gempa bumi" },
+                { word: "SCIENTIST", hint: "Ilmuwan" },
+                { word: "LANTERN", hint: "Lentera" },
+                { word: "ZEALOUS", hint: "Sangat antusias" },
+                { word: "FOOTBALL", hint: "Sepak bola" },
+                { word: "QUESTION", hint: "Pertanyaan" },
+                { word: "ISLAND", hint: "Pulau" },
+                { word: "HARBOR", hint: "Pelabuhan" },
+                { word: "EQUATOR", hint: "Garis khatulistiwa" },
+                { word: "WEATHER", hint: "Cuaca" },
+                { word: "XYLOPHONE", hint: "Alat musik xilofon" },
+                { word: "AIRPORT", hint: "Bandara" },
+                { word: "GORGEOUS", hint: "Sangat menawan" },
+                { word: "FRIEND", hint: "Teman" },
+                { word: "FURNITURE", hint: "Perabotan rumah" },
+                { word: "UNIFORM", hint: "Seragam" },
+                { word: "GRAVITY", hint: "Gravitasi" },
+                { word: "INVESTMENT", hint: "Investasi" },
+                { word: "OFFICE", hint: "Kantor" },
+                { word: "DESERT", hint: "Gurun pasir" },
+                { word: "UNDERGROUND", hint: "Bawah tanah" },
+                { word: "SUNSET", hint: "Matahari terbenam" },
+                { word: "BUTTERFLY", hint: "Kupu-kupu" },
+                { word: "AMBULANCE", hint: "Mobil ambulans" },
+                { word: "QUALITY", hint: "Kualitas" },
+                { word: "RECEIPT", hint: "Tanda terima" },
+                { word: "BLANKET", hint: "Selimut" },
+                { word: "KINGDOM", hint: "Kerajaan" },
+                { word: "GREENHOUSE", hint: "Rumah kaca" },
+                { word: "OPPORTUNITY", hint: "Kesempatan" },
+                { word: "EXERCISE", hint: "Olahraga/Latihan" },
+                { word: "JEWELRY", hint: "Perhiasan" },
+                { word: "ENVELOPE", hint: "Amplop" },
+                { word: "SOUVENIR", hint: "Cinderamata" },
+                { word: "ANIMAL", hint: "Hewan" },
+                { word: "VOLUNTEER", hint: "Sukarelawan" },
+                { word: "TEMPLE", hint: "Kuil" },
+                { word: "ORCHESTRA", hint: "Orkestra" },
+                { word: "IMPORTANT", hint: "Penting" },
+                { word: "VOLCANO", hint: "Gunung berapi" },
+                { word: "HOSPITAL", hint: "Tempat merawat orang sakit" },
+                { word: "CALENDAR", hint: "Kalender" },
+                { word: "COMPUTER", hint: "Komputer" },
+                { word: "NOTEBOOK", hint: "Buku catatan" },
+                { word: "FOUNTAIN", hint: "Air mancur" },
+                { word: "SUNRISE", hint: "Matahari terbit" },
+                { word: "ORPHANAGE", hint: "Panti asuhan" },
+                { word: "RIVER", hint: "Sungai" },
+                { word: "JACKET", hint: "Jaket" },
+                { word: "CHOCOLATE", hint: "Cokelat" },
+                { word: "ICEBERG", hint: "Gunung es" },
+                { word: "YELLOW", hint: "Warna kuning" },
+                { word: "YARN", hint: "Benang wol" },
+                { word: "PARLIAMENT", hint: "Parlemen" },
+                { word: "JUNGLE", hint: "Hutan rimba" },
+                { word: "ZIPPER", hint: "Resleting" },
+                { word: "LANGUAGE", hint: "Bahasa" },
+                { word: "QUANTITY", hint: "Kuantitas/Jumlah" },
+                { word: "GRAMMAR", hint: "Tata bahasa" },
+                { word: "RAINBOW", hint: "Pelangi" },
+                { word: "PASSPORT", hint: "Paspor" },
+                { word: "UNIVERSE", hint: "Alam semesta" },
+                { word: "CONTINENT", hint: "Benua" },
+                { word: "NATURE", hint: "Alam" },
+                { word: "NECKLACE", hint: "Kalung" },
+                { word: "KETTLE", hint: "Ketel" },
+                { word: "PAINTER", hint: "Pelukis" },
+                { word: "NUTRITION", hint: "Gizi/Nutrisi" },
+                { word: "WONDERFUL", hint: "Luar biasa" },
+                { word: "JOURNALIST", hint: "Wartawan" },
+                { word: "UMBRELLA", hint: "Payung" },
+                { word: "MEDICINE", hint: "Obat" },
+                { word: "NEWSPAPER", hint: "Surat kabar" },
+                { word: "CELEBRATE", hint: "Merayakan sesuatu" },
+                { word: "HIGHWAY", hint: "Jalan raya" },
+                { word: "TEACHER", hint: "Guru" },
+                { word: "EDUCATION", hint: "Pendidikan" },
+                { word: "DOCTOR", hint: "Dokter" },
+                { word: "MORNING", hint: "Pagi hari" },
+                { word: "TELEVISION", hint: "Televisi" },
+                { word: "WHISTLE", hint: "Peluit" },
+                { word: "CAMERA", hint: "Kamera" },
+                { word: "VACATION", hint: "Liburan" },
+                { word: "ZOOKEEPER", hint: "Penjaga kebun binatang" },
+                { word: "VILLAGE", hint: "Desa" },
+                { word: "THUNDERSTORM", hint: "Badai petir" }
+            ],
+            quiz: [
+                { q: "Apa bahasa Inggris dari 'Menerima'?", opts: ["Accept", "Except", "Expect", "Aspect"], a: 0 },
+                { q: "Sinonim dari kata 'Fast' adalah?", opts: ["Slow", "Quick", "Lazy", "Dull"], a: 1 },
+                { q: "Apa terjemahan dari 'Environment'?", opts: ["Pendidikan", "Lingkungan", "Pemerintah", "Hiburan"], a: 1 },
+                { q: "Lawan kata (Antonim) dari 'Brave' adalah?", opts: ["Heroic", "Fearless", "Cowardly", "Strong"], a: 2 },
+                { q: "Apa makna dari 'Immediately'?", opts: ["Nanti", "Segera", "Mungkin", "Selalu"], a: 1 },
+                { q: "Bahasa Inggris dari 'Kecelakaan' adalah?", opts: ["Accident", "Incident", "Occasion", "Event"], a: 0 },
+                { q: "Sinonim dari 'Beautiful'?", opts: ["Ugly", "Pretty", "Bad", "Awful"], a: 1 },
+                { q: "Apa arti 'Behavior'?", opts: ["Tingkah laku", "Penampilan", "Pikiran", "Perasaan"], a: 0 },
+                { q: "Antonim dari 'Cheap' (Murah)?", opts: ["Low", "Expensive", "Poor", "Free"], a: 1 },
+                { q: "Makna dari kata 'Decision'?", opts: ["Pertanyaan", "Keputusan", "Masalah", "Saran"], a: 1 },
+                { q: "Terjemahan 'Development'?", opts: ["Kerusakan", "Pembangunan", "Kekurangan", "Penemuan"], a: 1 },
+                { q: "Sinonim kata 'Difficult'?", opts: ["Easy", "Hard", "Soft", "Simple"], a: 1 },
+                { q: "Apa arti 'Experience'?", opts: ["Pengalaman", "Percobaan", "Penyakit", "Penemuan"], a: 0 },
+                { q: "Antonim 'Generous' (Dermawan)?", opts: ["Kind", "Selfish", "Rich", "Happy"], a: 1 },
+                { q: "Apa makna 'Habit'?", opts: ["Hobi", "Kebiasaan", "Habitat", "Bakat"], a: 1 },
+                { q: "Bahasa Inggris 'Kemerdekaan'?", opts: ["Freedom", "Slavery", "Prison", "Peace"], a: 0 },
+                { q: "Sinonim 'Important'?", opts: ["Crucial", "Trivial", "Useless", "Small"], a: 0 },
+                { q: "Arti dari 'Knowledge'?", opts: ["Kekuatan", "Pengetahuan", "Kekayaan", "Kesehatan"], a: 1 },
+                { q: "Antonim 'Polite' (Sopan)?", opts: ["Rude", "Gentle", "Calm", "Nice"], a: 0 },
+                { q: "Makna kata 'Purpose'?", opts: ["Alasan", "Tujuan", "Hasil", "Mimpi"], a: 1 },
+                { q: "Bahasa Inggris 'Tanggung Jawab'?", opts: ["Responsibility", "Possibility", "Ability", "Activity"], a: 0 },
+                { q: "Sinonim 'Smart'?", opts: ["Dumb", "Stupid", "Intelligent", "Slow"], a: 2 },
+                { q: "Arti kata 'Tradition'?", opts: ["Modern", "Tradisi", "Baru", "Masa Depan"], a: 1 },
+                { q: "Antonim 'Wealthy' (Kaya)?", opts: ["Rich", "Poor", "Healthy", "Sick"], a: 1 },
+                { q: "Makna 'Victory'?", opts: ["Kekalahan", "Kemenangan", "Seri", "Menyerah"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Atmosphere'?", opts: ["Sangat indah/cantik", "Dokter", "Pelukis", "Atmosfer"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Receipt'?", opts: ["Obat", "Tempat makan", "Tanda terima", "Alat musik"], a: 2 },
+                { q: "Apa terjemahan dari kata 'Forest'?", opts: ["Kerajaan", "Gunung es", "Hutan", "Kualitas"], a: 2 },
+                { q: "Apa terjemahan dari kata 'Education'?", opts: ["Petualangan", "Parlemen", "Cucian", "Pendidikan"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Grammar'?", opts: ["Lumba-lumba", "Rumah kaca", "Gajah", "Tata bahasa"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Animal'?", opts: ["Tetangga", "Hutan rimba", "Hewan", "Perhiasan"], a: 2 },
+                { q: "Apa terjemahan dari kata 'Calendar'?", opts: ["Kalender", "Badai petir", "Gambar/Foto", "Buku catatan"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Factory'?", opts: ["Pesawat terbang", "Pabrik", "Cuaca", "Jalan raya"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Schedule'?", opts: ["Rumah kaca", "Jadwal", "Kemarin", "Jaket"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Desert'?", opts: ["Pantulan/Refleksi", "Gurun pasir", "Cokelat", "Pagi hari"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Magazine'?", opts: ["Liburan", "Majalah", "Perpustakaan", "Gurun pasir"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Orphanage'?", opts: ["Jendela", "Panti asuhan", "Benua", "Jalan raya"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Painter'?", opts: ["Televisi", "Pelukis", "Kuil", "Guru"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Weather'?", opts: ["Lumba-lumba", "Tata bahasa", "Cuaca", "Rintangan"], a: 2 },
+                { q: "Apa terjemahan dari kata 'Pyramid'?", opts: ["Gajah", "Penting", "Piramida", "Sungai"], a: 2 },
+                { q: "Apa terjemahan dari kata 'Nature'?", opts: ["Lentera", "Galaksi", "Alam", "Jaket"], a: 2 },
+                { q: "Apa terjemahan dari kata 'Garden'?", opts: ["Kebun/Taman", "Jendela", "Parlemen", "Payung"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Sandwich'?", opts: ["Roti lapis", "Ketel", "Kuantitas/Jumlah", "Sangat antusias"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Football'?", opts: ["Keluarga", "Sepak bola", "Teknologi", "Buku kamus"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Harbor'?", opts: ["Matahari terbenam", "Panti asuhan", "Desa", "Pelabuhan"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Instrument'?", opts: ["Kantor", "Penemuan", "Jaket", "Alat musik"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Television'?", opts: ["Warna kuning", "Televisi", "Lentera", "Kemarin"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Wardrobe'?", opts: ["Luar biasa", "Dokter", "Anak muda", "Lemari pakaian"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Elephant'?", opts: ["Pantulan/Refleksi", "Gajah", "Sepeda", "Galaksi"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Lightning'?", opts: ["Petir", "Majalah", "Sayuran", "Vitamin"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Insurance'?", opts: ["Alam semesta", "Garis berkelok", "Buku kamus", "Asuransi"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Kettle'?", opts: ["Ketel", "Pabrik", "Olahraga/Latihan", "Pelangi"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Camera'?", opts: ["Paspor", "Garis berkelok", "Perjalanan", "Kamera"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Hamburger'?", opts: ["Universitas", "Hamburger", "Kuil", "Rumah kaca"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Uniform'?", opts: ["Tanda terima", "Hutan rimba", "Kupu-kupu", "Seragam"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Telephone'?", opts: ["Telepon", "Pertanyaan", "Lemari es", "Paspor"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Furniture'?", opts: ["Museum", "Perabotan rumah", "Lemari es", "Bahasa"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Zealous'?", opts: ["Lemari pakaian", "Museum", "Teman", "Sangat antusias"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Morning'?", opts: ["Rumah kaca", "Pagi hari", "Tata bahasa", "Museum"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Friend'?", opts: ["Teman", "Tata bahasa", "Cinderamata", "Dokter"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Teacher'?", opts: ["Pelangi", "Guru", "Kantor", "Kalung"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Notebook'?", opts: ["Pelabuhan", "Keluarga", "Cinderamata", "Buku catatan"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Restaurant'?", opts: ["Penemuan", "Tempat makan", "Perabotan rumah", "Selimut"], a: 1 },
+                { q: "Apa terjemahan dari kata 'History'?", opts: ["Mikroskop", "Kalung", "Galaksi", "Sejarah"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Scientist'?", opts: ["Cokelat", "Air mancur", "Hewan", "Ilmuwan"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Student'?", opts: ["Siswa", "Rintangan", "Buku kamus", "Warna kuning"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Parliament'?", opts: ["Petualangan", "Pengetahuan", "Resleting", "Parlemen"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Yesterday'?", opts: ["Sejarah", "Kuantitas/Jumlah", "Kemarin", "Atmosfer"], a: 2 },
+                { q: "Apa terjemahan dari kata 'Island'?", opts: ["Buku kamus", "Pulau", "Bawah tanah", "Rumah kaca"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Temple'?", opts: ["Liburan", "Kuil", "Parlemen", "Universitas"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Iceberg'?", opts: ["Garis khatulistiwa", "Gunung es", "Kalender", "Kerajaan"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Engineer'?", opts: ["Obat", "Pelabuhan", "Hutan", "Insinyur"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Bicycle'?", opts: ["Sepeda", "Sungai", "Sangat menawan", "Kesempatan"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Passport'?", opts: ["Sukarelawan", "Roti lapis", "Paspor", "Matahari terbenam"], a: 2 },
+                { q: "Apa terjemahan dari kata 'Necklace'?", opts: ["Gunung es", "Kerajaan", "Rumah kaca", "Kalung"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Butterfly'?", opts: ["Luar biasa", "Kupu-kupu", "Cokelat", "Mikroskop"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Airport'?", opts: ["Bandara", "Investasi", "Hamburger", "Buku catatan"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Vitamin'?", opts: ["Garis khatulistiwa", "Vitamin", "Pulau", "Gajah"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Journalist'?", opts: ["Wartawan", "Hutan", "Pantulan/Refleksi", "Perjalanan"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Diamond'?", opts: ["Berlian", "Sangat menawan", "Lentera", "Mikroskop"], a: 0 },
+                { q: "Apa terjemahan dari kata 'River'?", opts: ["Sungai", "Air mancur", "Dokter", "Alat musik"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Ocean'?", opts: ["Lautan", "Hamburger", "Jadwal", "Bawah tanah"], a: 0 },
+                { q: "Apa terjemahan dari kata 'University'?", opts: ["Universitas", "Seperempat", "Resleting", "Petualangan"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Newspaper'?", opts: ["Perjalanan", "Surat kabar", "Perpustakaan", "Gunung berapi"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Quicksand'?", opts: ["Pasir hisap", "Ketakutan pada orang asing", "Merayakan sesuatu", "Sangat menawan"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Library'?", opts: ["Kalender", "Luar biasa", "Vitamin", "Perpustakaan"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Orchestra'?", opts: ["Wartawan", "Orkestra", "Tas ransel", "Air mancur"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Family'?", opts: ["Resleting", "Perhiasan", "Keluarga", "Papan ketik"], a: 2 },
+                { q: "Apa terjemahan dari kata 'Zipper'?", opts: ["Resleting", "Mobil ambulans", "Insinyur", "Gunung es"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Wonderful'?", opts: ["Alat musik", "Penemuan", "Luar biasa", "Komputer"], a: 2 },
+                { q: "Apa terjemahan dari kata 'Xylophone'?", opts: ["Hari libur", "Petir", "Alat musik xilofon", "Kualitas"], a: 2 },
+                { q: "Apa terjemahan dari kata 'Discovery'?", opts: ["Penemuan", "Berbahaya", "Resleting", "Telepon"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Vegetable'?", opts: ["Sayuran", "Liburan", "Desa", "Petir"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Mountain'?", opts: ["Perpustakaan", "Atmosfer", "Sangat antusias", "Gunung"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Yarn'?", opts: ["Benang wol", "Hari libur", "Insinyur", "Cucian"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Yogurt'?", opts: ["Jendela", "Bahasa", "Matahari terbit", "Yoghurt"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Blanket'?", opts: ["Selimut", "Cinderamata", "Investasi", "Gizi/Nutrisi"], a: 0 },
+                { q: "Apa terjemahan dari kata 'Sunset'?", opts: ["Surat kabar", "Penemuan", "Hutan", "Matahari terbenam"], a: 3 },
+                { q: "Apa terjemahan dari kata 'Holiday'?", opts: ["Obat", "Hari libur", "Seperempat", "Universitas"], a: 1 },
+                { q: "Apa terjemahan dari kata 'Microscope'?", opts: ["Alat musik xilofon", "Mikroskop", "Gunung es", "Air mancur"], a: 1 }
+            ],
+            grammar: [
+                { q: "She ___ to the market yesterday.", opts: ["go", "goes", "went", "gone"], a: 2 },
+                { q: "They have ___ here for two hours.", opts: ["wait", "waits", "waited", "waiting"], a: 2 },
+                { q: "I am ___ a book right now.", opts: ["read", "reads", "reading", "readed"], a: 2 },
+                { q: "He usually ___ coffee in the morning.", opts: ["drink", "drinks", "drank", "drunk"], a: 1 },
+                { q: "We will ___ you tomorrow.", opts: ["see", "sees", "saw", "seen"], a: 0 },
+                { q: "The sun ___ in the east.", opts: ["rise", "rises", "rose", "risen"], a: 1 },
+                { q: "I ___ not know the answer.", opts: ["do", "does", "did", "done"], a: 0 },
+                { q: "She has been ___ English since 2010.", opts: ["study", "studies", "studied", "studying"], a: 3 },
+                { q: "If it rains, we ___ stay home.", opts: ["will", "would", "shall", "should"], a: 0 },
+                { q: "The book was ___ by John.", opts: ["write", "writes", "wrote", "written"], a: 3 },
+                { q: "Neither Tom ___ Jerry is here.", opts: ["or", "nor", "and", "but"], a: 1 },
+                { q: "I look forward to ___ you.", opts: ["meet", "meets", "meeting", "met"], a: 2 },
+                { q: "He is taller ___ his brother.", opts: ["then", "than", "that", "this"], a: 1 },
+                { q: "I wish I ___ a bird.", opts: ["am", "is", "was", "were"], a: 3 },
+                { q: "She speaks English ___.", opts: ["fluent", "fluency", "fluently", "more fluent"], a: 2 },
+                { q: "There are ___ apples in the basket.", opts: ["much", "many", "a little", "any"], a: 1 },
+                { q: "I don't have ___ money left.", opts: ["some", "any", "many", "few"], a: 1 },
+                { q: "This is the car ___ I bought yesterday.", opts: ["who", "whom", "whose", "which"], a: 3 },
+                { q: "He ___ TV when the phone rang.", opts: ["watched", "was watching", "is watching", "watches"], a: 1 },
+                { q: "By next year, I ___ graduated.", opts: ["will have", "would have", "have", "had"], a: 0 },
+                { q: "You ___ better see a doctor.", opts: ["had", "have", "would", "should"], a: 0 },
+                { q: "I am used to ___ early.", opts: ["wake up", "wakes up", "waking up", "woke up"], a: 2 },
+                { q: "___ he was tired, he kept working.", opts: ["Because", "Although", "However", "Therefore"], a: 1 },
+                { q: "The meeting was called ___ due to rain.", opts: ["on", "in", "off", "up"], a: 2 },
+                { q: "Let's go, ___ we?", opts: ["will", "would", "shall", "should"], a: 2 },
+                { q: "Look! We ___ right now.", opts: ["help", "helps", "is helping", "are helping"], a: 3 },
+                { q: "My friends ___ before.", opts: ["call", "calls", "called", "have called"], a: 3 },
+                { q: "She ___ every day.", opts: ["finish", "finishes", "finished", "finishing"], a: 1 },
+                { q: "He ___ every day.", opts: ["close", "closes", "closed", "closing"], a: 1 },
+                { q: "My friends ___ yesterday.", opts: ["call", "calls", "called", "called"], a: 2 },
+                { q: "Look! Many people ___ right now.", opts: ["sell", "sells", "is selling", "are selling"], a: 3 },
+                { q: "The teacher ___ every day.", opts: ["learn", "learns", "learned", "learning"], a: 1 },
+                { q: "They ___ before.", opts: ["write", "writes", "wrote", "have written"], a: 3 },
+                { q: "My sister ___ every day.", opts: ["drive", "drives", "drove", "driving"], a: 1 },
+                { q: "Look! They ___ right now.", opts: ["close", "closes", "is closing", "are closing"], a: 3 },
+                { q: "Look! Many people ___ right now.", opts: ["sing", "sings", "is singing", "are singing"], a: 3 },
+                { q: "We ___ before.", opts: ["help", "helps", "helped", "have helped"], a: 3 },
+                { q: "Look! They ___ right now.", opts: ["write", "writes", "is writing", "are writing"], a: 3 },
+                { q: "They ___ before.", opts: ["close", "closes", "closed", "have closed"], a: 3 },
+                { q: "Look! The students ___ right now.", opts: ["listen", "listens", "is listening", "are listening"], a: 3 },
+                { q: "Many people ___ yesterday.", opts: ["clean", "cleans", "cleaned", "cleaned"], a: 2 },
+                { q: "We ___ yesterday.", opts: ["help", "helps", "helped", "helped"], a: 2 },
+                { q: "Many people ___ yesterday.", opts: ["bring", "brings", "brought", "brought"], a: 2 },
+                { q: "The teacher ___ every day.", opts: ["send", "sends", "sent", "sending"], a: 1 },
+                { q: "My father ___ every day.", opts: ["teach", "teaches", "taught", "teaching"], a: 1 },
+                { q: "My father ___ every day.", opts: ["watch", "watches", "watched", "watching"], a: 1 },
+                { q: "Look! They ___ right now.", opts: ["fly", "flies", "is flying", "are flying"], a: 3 },
+                { q: "The teacher ___ every day.", opts: ["dance", "dances", "danced", "dancing"], a: 1 },
+                { q: "Look! Many people ___ right now.", opts: ["clean", "cleans", "is cleaning", "are cleaning"], a: 3 },
+                { q: "They ___ yesterday.", opts: ["come", "comes", "came", "come"], a: 2 },
+                { q: "My father ___ every day.", opts: ["give", "gives", "gave", "giving"], a: 1 },
+                { q: "They ___ yesterday.", opts: ["visit", "visits", "visited", "visited"], a: 2 },
+                { q: "Look! The students ___ right now.", opts: ["send", "sends", "is sending", "are sending"], a: 3 },
+                { q: "My father ___ every day.", opts: ["eat", "eats", "ate", "eating"], a: 1 },
+                { q: "Many people ___ before.", opts: ["bring", "brings", "brought", "have brought"], a: 3 },
+                { q: "They ___ before.", opts: ["come", "comes", "came", "have come"], a: 3 },
+                { q: "The students ___ yesterday.", opts: ["listen", "listens", "listened", "listened"], a: 2 },
+                { q: "He ___ every day.", opts: ["write", "writes", "wrote", "writing"], a: 1 },
+                { q: "Look! My friends ___ right now.", opts: ["run", "runs", "is running", "are running"], a: 3 },
+                { q: "My sister ___ every day.", opts: ["sell", "sells", "sold", "selling"], a: 1 },
+                { q: "Look! The students ___ right now.", opts: ["dance", "dances", "is dancing", "are dancing"], a: 3 },
+                { q: "My friends ___ yesterday.", opts: ["run", "runs", "ran", "run"], a: 2 },
+                { q: "My friends ___ before.", opts: ["eat", "eats", "ate", "have eaten"], a: 3 },
+                { q: "Look! We ___ right now.", opts: ["swim", "swims", "is swimming", "are swimming"], a: 3 },
+                { q: "My friends ___ yesterday.", opts: ["travel", "travels", "traveled", "traveled"], a: 2 },
+                { q: "My father ___ every day.", opts: ["call", "calls", "called", "calling"], a: 1 },
+                { q: "Many people ___ before.", opts: ["go", "goes", "went", "have gone"], a: 3 },
+                { q: "She ___ every day.", opts: ["walk", "walks", "walked", "walking"], a: 1 },
+                { q: "Many people ___ yesterday.", opts: ["sing", "sings", "sang", "sung"], a: 2 },
+                { q: "We ___ before.", opts: ["take", "takes", "took", "have taken"], a: 3 },
+                { q: "He ___ every day.", opts: ["build", "builds", "built", "building"], a: 1 },
+                { q: "Look! We ___ right now.", opts: ["break", "breaks", "is breaking", "are breaking"], a: 3 },
+                { q: "He ___ every day.", opts: ["come", "comes", "came", "coming"], a: 1 },
+                { q: "The students ___ before.", opts: ["buy", "buys", "bought", "have bought"], a: 3 },
+                { q: "They ___ yesterday.", opts: ["build", "builds", "built", "built"], a: 2 },
+                { q: "Look! They ___ right now.", opts: ["visit", "visits", "is visiting", "are visiting"], a: 3 },
+                { q: "Many people ___ before.", opts: ["clean", "cleans", "cleaned", "have cleaned"], a: 3 },
+                { q: "She ___ every day.", opts: ["break", "breaks", "broke", "breaking"], a: 1 },
+                { q: "Look! They ___ right now.", opts: ["come", "comes", "is coming", "are coming"], a: 3 },
+                { q: "The students ___ before.", opts: ["send", "sends", "sent", "have sent"], a: 3 },
+                { q: "Look! Many people ___ right now.", opts: ["go", "goes", "is going", "are going"], a: 3 },
+                { q: "Look! My friends ___ right now.", opts: ["give", "gives", "is giving", "are giving"], a: 3 },
+                { q: "Many people ___ before.", opts: ["open", "opens", "opened", "have opened"], a: 3 },
+                { q: "We ___ before.", opts: ["swim", "swims", "swam", "have swum"], a: 3 },
+                { q: "The teacher ___ every day.", opts: ["cook", "cooks", "cooked", "cooking"], a: 1 },
+                { q: "The students ___ yesterday.", opts: ["send", "sends", "sent", "sent"], a: 2 },
+                { q: "My friends ___ before.", opts: ["run", "runs", "ran", "have run"], a: 3 },
+                { q: "She ___ every day.", opts: ["take", "takes", "took", "taking"], a: 1 },
+                { q: "My sister ___ every day.", opts: ["go", "goes", "went", "going"], a: 1 },
+                { q: "They ___ yesterday.", opts: ["play", "plays", "played", "played"], a: 2 },
+                { q: "Look! Many people ___ right now.", opts: ["drive", "drives", "is driving", "are driving"], a: 3 },
+                { q: "The students ___ before.", opts: ["listen", "listens", "listened", "have listened"], a: 3 },
+                { q: "She ___ every day.", opts: ["speak", "speaks", "spoke", "speaking"], a: 1 },
+                { q: "My father ___ every day.", opts: ["run", "runs", "ran", "running"], a: 1 },
+                { q: "The students ___ yesterday.", opts: ["cook", "cooks", "cooked", "cooked"], a: 2 },
+                { q: "She ___ every day.", opts: ["swim", "swims", "swam", "swimming"], a: 1 },
+                { q: "The students ___ yesterday.", opts: ["dance", "dances", "danced", "danced"], a: 2 },
+                { q: "We ___ yesterday.", opts: ["break", "breaks", "broke", "broken"], a: 2 },
+                { q: "Look! They ___ right now.", opts: ["build", "builds", "is building", "are building"], a: 3 },
+                { q: "The teacher ___ every day.", opts: ["drink", "drinks", "drank", "drinking"], a: 1 }
+            ],
+            shootWords: {
+                Noun: ["Apple", "Book", "Car", "Dog", "House", "Tree", "Water", "Sun", "Moon", "Star", "City", "Bird", "Cat", "Desk", "Chair", "Phone", "Pen", "Shirt", "Shoe", "Door", "Wall", "Window", "Road", "Friend", "Idea", "Table", "Box", "Bag", "Hat", "Key", "Lamp", "Map", "Net", "Ring", "Rope", "Sand", "Ship", "Snow", "Soap", "Sock", "Spoon", "Stone", "Straw", "String", "Sword", "Tent", "Ticket", "Tool", "Towel", "Toy", "Train", "Truck", "Wheel", "Wire", "Bottle", "Bridge", "Brush", "Button", "Candle", "Carpet", "Chain", "Cloud", "Coin", "Comb", "Cup", "Curtain", "Diamond", "Drum", "Egg", "Fan", "Fence", "Fire", "Flag", "Flower", "Fork", "Frame", "Glass", "Glove", "Hammer", "Helmet", "Hill", "Hook", "Jar", "Jewel", "Kite", "Knife", "Lake", "Leaf", "Letter", "Light", "Lock", "Magnet", "Mirror", "Mountain", "Needle", "Nest", "Notebook", "Ocean", "Oven", "Paint"],
+                Verb: ["Run", "Jump", "Swim", "Eat", "Drink", "Sleep", "Read", "Write", "Speak", "Listen", "Walk", "Talk", "Play", "Work", "Study", "Think", "Buy", "Sell", "Open", "Close", "Start", "Stop", "Build", "Break", "Fix", "Climb", "Cook", "Dance", "Draw", "Drive", "Fly", "Help", "Hide", "Hit", "Hold", "Kick", "Kiss", "Laugh", "Learn", "Lift", "Live", "Look", "Lose", "Love", "Make", "Move", "Need", "Paint", "Pay", "Pick", "Plan", "Pull", "Push", "Put", "Reach", "Ride", "Ring", "Rise", "Roll", "Save", "See", "Send", "Shake", "Share", "Shoot", "Show", "Sing", "Sit", "Smile", "Spell", "Spend", "Stand", "Stay", "Step", "Take", "Teach", "Tell", "Throw", "Touch", "Travel", "Try", "Turn", "Understand", "Use", "Visit", "Wait", "Wake", "Wash", "Watch", "Win", "Run", "Jump", "Swim", "Eat", "Drink", "Sleep", "Read", "Write", "Speak", "Listen"],
+                Adjective: ["Good", "Bad", "Big", "Small", "Hot", "Cold", "Happy", "Sad", "Fast", "Slow", "Old", "New", "High", "Low", "Hard", "Soft", "Easy", "Difficult", "Beautiful", "Ugly", "Rich", "Poor", "Strong", "Weak", "Smart", "Brave", "Calm", "Clean", "Clever", "Cruel", "Curious", "Dark", "Deep", "Dirty", "Dry", "Early", "Empty", "Fair", "Famous", "Fat", "Fresh", "Friendly", "Funny", "Generous", "Gentle", "Greedy", "Heavy", "Honest", "Humble", "Hungry", "Jealous", "Kind", "Light", "Loud", "Loyal", "Lucky", "Mature", "Modern", "Narrow", "Nervous", "Noisy", "Patient", "Polite", "Proud", "Quick", "Quiet", "Rare", "Ready", "Rude", "Safe", "Selfish", "Serious", "Sharp", "Shy", "Sick", "Silent", "Simple", "Sincere", "Skinny", "Sleepy", "Smooth", "Sour", "Spacious", "Special", "Spicy", "Strange", "Stupid", "Sweet", "Tall", "Talented", "Tasty", "Thin", "Tidy", "Tired", "Tough", "Useful", "Warm", "Wealthy", "Wet", "Wide"]
+            }
+        };
+
+        // --- 2. STATE & AUDIO MANAGER ---
+        const state = {
+            playerName: 'Pemain',
+            totalScore: 0, sessionScore: 0,
+            stats: { correct: 0, wrong: 0 },
+            currentTab: 'hangman', isGameActive: false,
+            
+            addScore(pts) { this.sessionScore += pts; this.totalScore += pts; ui.updateDisplays(); },
+            addStat(isCorrect) { if(isCorrect) this.stats.correct++; else this.stats.wrong++; ui.updateDisplays(); },
+            resetGlobal() { this.totalScore=0; this.stats={correct:0,wrong:0}; ui.updateDisplays(); }
+        };
+
+        const audioManager = {
+            enabled: false,
+            bgm: null,
+
+            async init() {
+                this.bgm = new Audio("assets/bgm.mp3");
+                this.bgm.loop = true;
+                this.bgm.volume = 0.4;
+            },
+            async toggle() {
+                if(!this.bgm) await this.init();
+                this.enabled = !this.enabled;
+                document.getElementById('music-icon-on').classList.toggle('hidden', !this.enabled);
+                document.getElementById('music-icon-off').classList.toggle('hidden', this.enabled);
+                if(this.enabled) this.bgm.play().catch(()=>{});
+                else this.bgm.pause();
+            },
+            playPop(isCorrect) {
+                const sfx = new Audio(isCorrect ? "assets/pop-benar.mp3" : "assets/pop-salah.mp3");
+                sfx.volume = 0.7;
+                sfx.play().catch(()=>{});
+            }
+        };
+
+        const theme = {
+            isDark: true,
+            toggle() {
+                this.isDark = !this.isDark;
+                document.documentElement.classList.toggle('dark', this.isDark);
+                document.getElementById('theme-toggle').checked = !this.isDark;
+            }
+        };
+
+        // --- 3. UI CONTROLLER ---
+        let confirmCallback = null;
+        const ui = {
+            updateDisplays() {
+                document.getElementById('session-score').innerText = state.sessionScore;
+                document.getElementById('global-score').innerText = state.totalScore;
+                document.getElementById('stat-total').innerText = state.totalScore;
+                document.getElementById('stat-correct').innerText = state.stats.correct;
+                document.getElementById('stat-wrong').innerText = state.stats.wrong;
+                document.getElementById('stat-player-name').innerText = state.playerName;
+            },
+            toggleModal(id, show = true) { document.getElementById(id).classList.toggle('hidden', !show); },
+            toggleNameModal(show = true) { 
+                document.getElementById('name-modal').classList.toggle('hidden', !show); 
+                if(show) setTimeout(() => document.getElementById('player-name-input').focus(), 100);
+            },
+            setOverlay(show) { document.getElementById('game-overlay').classList.toggle('hidden', !show); },
+            showConfirm(msg, callback) {
+                document.getElementById('confirm-msg').innerText = msg;
+                this.toggleModal('confirm-modal', true);
+                confirmCallback = callback;
+            },
+            closeConfirm(agreed) {
+                this.toggleModal('confirm-modal', false);
+                if(agreed && confirmCallback) confirmCallback();
+                confirmCallback = null;
+            }
+        };
+
+        // --- 4. MAIN APP & GAME LOGICS ---
+        const app = {
+            initStart() {
+                ui.toggleNameModal(true);
+            },
+            confirmName() {
+                const nameInput = document.getElementById('player-name-input');
+                const name = nameInput.value.trim();
+                
+                if(!name) {
+                    nameInput.classList.add('border-rose-500', 'animate-pulse');
+                    setTimeout(() => nameInput.classList.remove('border-rose-500', 'animate-pulse'), 500);
+                    return;
+                }
+                
+                state.playerName = name;
+                ui.updateDisplays();
+                ui.toggleNameModal(false);
+                this.startGame();
+            },
+            switchTab(tab) {
+                state.currentTab = tab;
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.getElementById('tab-btn-'+tab).classList.add('active');
+                
+                const titles = { hangman: 'Tebak Kata (Hangman)', scramble: 'Susun Kata', quiz: 'Kuis Kosakata', grammar: 'Grammar', shoot: 'Word Shooter' };
+                document.getElementById('current-game-title').innerHTML = `<span class="w-1.5 h-5 rounded bg-brand-500 block"></span> ${titles[tab]}`;
+                
+                // Hide all views
+                ['hangman','scramble','quiz','grammar','shoot'].forEach(v => document.getElementById('view-'+v).classList.add('hidden'));
+                document.getElementById('view-'+tab).classList.remove('hidden');
+                
+                state.sessionScore = 0;
+                ui.updateDisplays();
+                
+                // Hanya tampilkan overlay jika game belum dimulai
+                if (!state.isGameActive) {
+                    ui.setOverlay(true);
+                } else {
+                    ui.setOverlay(false);
+                    if(games[tab]) games[tab].init();
+                }
+                
+                if(tab !== 'shoot' && games.shoot.animationId) cancelAnimationFrame(games.shoot.animationId);
+            },
+            startGame() {
+                state.isGameActive = true;
+                this.switchTab('hangman'); // Langsung buka dan init Hangman
+            },
+            restartCurrentGame() {
+                state.sessionScore = 0; ui.updateDisplays();
+                if(games[state.currentTab]) games[state.currentTab].init();
+            }
+        };
+
+        // Array helper untuk mengambil item acak
+        const getRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+        const games = {
+            hangman: {
+                word: '', guessed: [], maxLives: 6, lives: 6,
+                init() {
+                    const data = getRandom(gameData.hangman);
+                    this.word = data.word;
+                    this.guessed = [];
+                    this.lives = this.maxLives;
+                    document.getElementById('hangman-clue').innerText = data.hint;
+                    this.render();
+                    this.renderKeyboard();
+                },
+                render() {
+                    const container = document.getElementById('hangman-word-container');
+                    container.innerHTML = this.word.split('').map(letter => 
+                        `<div class="w-8 h-10 sm:w-10 sm:h-12 flex items-center justify-center text-xl sm:text-2xl font-bold rounded-lg ${this.guessed.includes(letter) ? 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-white' : 'bg-slate-100 dark:bg-slate-800 border-b-4 border-slate-300 dark:border-slate-600'}">${this.guessed.includes(letter) ? letter : ''}</div>`
+                    ).join('');
+                    
+                    // Render lives as hearts
+                    const livesHtml = Array(this.maxLives).fill(0).map((_, i) => 
+                        `<svg width="24" height="24" viewBox="0 0 24 24" fill="${i < this.lives ? '#ef4444' : 'none'}" stroke="${i < this.lives ? '#ef4444' : '#cbd5e1'}" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`
+                    ).join('');
+                    document.getElementById('hangman-lives-container').innerHTML = livesHtml;
+
+                    this.checkWinLose();
+                },
+                renderKeyboard() {
+                    const kbd = document.getElementById('hangman-keyboard');
+                    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+                    kbd.innerHTML = letters.map(l => 
+                        `<button id="hk-${l}" onclick="games.hangman.guess('${l}')" class="keyboard-key py-2 sm:py-3 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-lg text-sm sm:text-base font-bold text-slate-700 dark:text-slate-200 shadow-sm hover:border-brand-500">${l}</button>`
+                    ).join('');
+                },
+                guess(letter) {
+                    if(this.guessed.includes(letter) || this.lives <= 0) return;
+                    this.guessed.push(letter);
+                    const btn = document.getElementById('hk-'+letter);
+                    
+                    if(this.word.includes(letter)) {
+                        btn.classList.add('correct', 'disabled');
+                        state.addScore(10);
+                    } else {
+                        btn.classList.add('wrong', 'disabled');
+                        this.lives--;
+                    }
+                    this.render();
+                },
+                checkWinLose() {
+                    const won = this.word.split('').every(l => this.guessed.includes(l));
+                    if(won) { state.addStat(true); setTimeout(() => this.init(), 1000); }
+                    else if(this.lives <= 0) { state.addStat(false); setTimeout(() => this.init(), 1000); }
+                }
+            },
+            
+            scramble: {
+                word: '', hint: '',
+                init() {
+                    const data = getRandom(gameData.scramble);
+                    this.word = data.word;
+                    this.hint = data.hint;
+                    document.getElementById('scramble-clue').innerText = this.hint;
+                    
+                    let scrambled = this.word.split('').sort(() => 0.5 - Math.random()).join('');
+                    while(scrambled === this.word) scrambled = this.word.split('').sort(() => 0.5 - Math.random()).join('');
+                    
+                    const container = document.getElementById('scramble-word-container');
+                    container.innerHTML = scrambled.split('').map(l => 
+                        `<div class="w-10 h-10 flex items-center justify-center text-xl font-bold bg-brand-500 text-white rounded-lg shadow-md transform -rotate-2">${l}</div>`
+                    ).join('');
+                    
+                    document.getElementById('scramble-input').value = '';
+                },
+                checkAnswer() {
+                    const input = document.getElementById('scramble-input').value.toUpperCase();
+                    if(input === this.word) {
+                        state.addScore(20); state.addStat(true);
+                        this.init();
+                    } else {
+                        state.addStat(false);
+                        const inpEl = document.getElementById('scramble-input');
+                        inpEl.classList.add('border-rose-500', 'animate-pulse');
+                        setTimeout(() => inpEl.classList.remove('border-rose-500', 'animate-pulse'), 500);
+                    }
+                }
+            },
+
+            quiz: {
+                init() {
+                    const data = getRandom(gameData.quiz);
+                    document.getElementById('quiz-question').innerText = data.q;
+                    const opts = document.getElementById('quiz-options');
+                    opts.innerHTML = data.opts.map((opt, i) => 
+                        `<button onclick="games.quiz.answer(${i}, ${data.a})" class="p-4 bg-white dark:bg-slate-700 border-2 border-slate-200 dark:border-slate-600 rounded-xl font-semibold text-slate-700 dark:text-slate-200 hover:border-brand-500 hover:bg-slate-50 dark:hover:bg-slate-600 transition-all text-left shadow-sm">${['A','B','C','D'][i]}. ${opt}</button>`
+                    ).join('');
+                },
+                answer(selected, correct) {
+                    if(selected === correct) { state.addScore(15); state.addStat(true); }
+                    else { state.addStat(false); }
+                    this.init();
+                }
+            },
+
+            grammar: {
+                init() {
+                    const data = getRandom(gameData.grammar);
+                    const qText = data.q.replace('___', '<span class="inline-block w-16 border-b-2 border-brand-500 mx-1"></span>');
+                    document.getElementById('grammar-sentence').innerHTML = qText;
+                    
+                    const opts = document.getElementById('grammar-options');
+                    opts.innerHTML = data.opts.map((opt, i) => 
+                        `<button onclick="games.grammar.answer(${i}, ${data.a})" class="w-full p-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl font-medium text-slate-700 dark:text-slate-200 hover:bg-brand-50 hover:text-brand-600 hover:border-brand-300 dark:hover:bg-slate-600 transition-colors shadow-sm">${opt}</button>`
+                    ).join('');
+                },
+                answer(selected, correct) {
+                    if(selected === correct) { state.addScore(20); state.addStat(true); }
+                    else { state.addStat(false); }
+                    this.init();
+                }
+            },
+
+            shoot: {
+                canvas: null, ctx: null, animationId: null,
+                bubbles: [], targetCategory: '', categories: ['Noun', 'Verb', 'Adjective'],
+                lastTime: 0, spawnTimer: 0,
+                
+                init() {
+                    this.canvas = document.getElementById('shoot-canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    
+                    // Resize to fit container
+                    const container = document.getElementById('canvas-container');
+                    this.canvas.width = container.clientWidth;
+                    this.canvas.height = container.clientHeight;
+                    
+                    this.bubbles = [];
+                    this.setNewTarget();
+                    
+                    // Listeners
+                    this.canvas.onclick = (e) => this.shootBubble(e);
+                    
+                    if(this.animationId) cancelAnimationFrame(this.animationId);
+                    this.lastTime = performance.now();
+                    this.loop(this.lastTime);
+                },
+                setNewTarget() {
+                    this.targetCategory = getRandom(this.categories);
+                    document.getElementById('shoot-category-badge').innerText = this.targetCategory.toUpperCase();
+                },
+                spawnBubble() {
+                    const isTarget = Math.random() > 0.5;
+                    const cat = isTarget ? this.targetCategory : getRandom(this.categories.filter(c => c !== this.targetCategory));
+                    const word = getRandom(gameData.shootWords[cat]);
+                    
+                    this.ctx.font = 'bold 16px Inter';
+                    const textWidth = this.ctx.measureText(word).width;
+                    const radius = Math.max(46, (textWidth / 2) + 22);
+                    
+                    this.bubbles.push({
+                        x: Math.random() * (this.canvas.width - radius*2) + radius,
+                        y: this.canvas.height + radius,
+                        dx: (Math.random() - 0.5) * 2,
+                        dy: -(Math.random() * 2 + 1), // Move UP
+                        radius: radius,
+                        word: word,
+                        category: cat,
+                        color: `hsl(${Math.random()*360}, 70%, 50%)`
+                    });
+                },
+                shootBubble(e) {
+                    const rect = this.canvas.getBoundingClientRect();
+                    const mx = e.clientX - rect.left;
+                    const my = e.clientY - rect.top;
+                    
+                    for(let i=this.bubbles.length-1; i>=0; i--) {
+                        const b = this.bubbles[i];
+                        const dist = Math.hypot(mx - b.x, my - b.y);
+                        if(dist <= b.radius) {
+                            if(b.category === this.targetCategory) {
+                                state.addScore(25); state.addStat(true);
+                                audioManager.playPop(true);
+                                this.setNewTarget();
+                            } else {
+                                state.addScore(-10); state.addStat(false);
+                                audioManager.playPop(false);
+                            }
+                            this.bubbles.splice(i, 1);
+                            break;
+                        }
+                    }
+                },
+                loop(time) {
+                    this.animationId = requestAnimationFrame((t) => this.loop(t));
+                    const dt = time - this.lastTime;
+                    this.lastTime = time;
+                    
+                    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                    
+                    this.spawnTimer += dt;
+                    if(this.spawnTimer > 1500) { this.spawnBubble(); this.spawnTimer = 0; }
+                    
+                    for(let i=this.bubbles.length-1; i>=0; i--) {
+                        const b = this.bubbles[i];
+                        b.x += b.dx; b.y += b.dy;
+                        
+                        // Bounce walls
+                        if(b.x - b.radius < 0 || b.x + b.radius > this.canvas.width) b.dx *= -1;
+                        
+                        // Remove if out top
+                        if(b.y + b.radius < 0) { this.bubbles.splice(i, 1); continue; }
+                        
+                        // Draw Bubble
+                        this.ctx.beginPath();
+                        this.ctx.arc(b.x, b.y, b.radius, 0, Math.PI*2);
+                        this.ctx.fillStyle = theme.isDark ? '#1e293b' : '#ffffff';
+                        this.ctx.fill();
+                        this.ctx.lineWidth = 3;
+                        this.ctx.strokeStyle = b.color;
+                        this.ctx.stroke();
+                        
+                        // Draw Text
+                        this.ctx.fillStyle = theme.isDark ? '#f8fafc' : '#0f172a';
+                        this.ctx.font = 'bold 16px Inter';
+                        this.ctx.textAlign = 'center';
+                        this.ctx.textBaseline = 'middle';
+                        this.ctx.fillText(b.word, b.x, b.y);
+                    }
+                }
+            }
+        };
+
+        window.onload = () => {
+            document.getElementById('theme-toggle').checked = !theme.isDark; // Set initial toggle state
+        };
+    </script>
+</body>
+</html>
